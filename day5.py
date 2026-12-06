@@ -1,4 +1,3 @@
-import copy
 import itertools
 import re
 
@@ -97,7 +96,6 @@ def part2(input_file):
             if new_num not in numbers:
                 numbers.add(new_num)
                 queue.append(new_num)
-
     return sum(numbers)
     
 print('part 1:', part1('inputs/5.txt'))
