@@ -23,29 +23,6 @@ def build_instructions(input_file):
                 break
     return instructions
 
-def get_known_coordinates(instructions, coordinates):
-    known_coords = []
-    missing = [instruction for instruction in instructions if instruction[0] not in coordinates]
-    x_instruction = None
-    for m in missing:
-        if m[0] == 'X':
-            x_instruction = m
-            break
-    instruction_queue = [x_instruction]
-    checked_instructions = set()
-    checked_instructions.add(x_instruction)
-    while len(instruction_queue) > 0:
-        current = instruction_queue.pop(0)
-        ids = [s for s in current if isinstance(s, str)]
-        for id in ids:
-            for instruction in missing:
-                if id in instruction and instruction is not current and instruction not in checked_instructions:
-                    instruction_queue.append(instruction)
-                    checked_instructions.add(instruction)
-            if id in coordinates:
-                # print(f'GOT ONE: {id}')
-                known_coords.append(id)
-    return known_coords
 
 def get_aliases(instructions):
     aliases = []
@@ -62,10 +39,9 @@ def get_aliases(instructions):
                 # print(f'aliased: {alias_a}, {alias_b}')
     return aliases
 
-def simplify(instructions):
+def simplify(instructions, coordinates):
     # is-ats are already solved. froms can be solved if their target is an is-at.
     # is-betweens can be solved if both targets are is-at.
-    coordinates = {}
     while True:
         found_something = False
         for i in instructions:
@@ -113,21 +89,7 @@ def simplify(instructions):
             break
     return coordinates
 
-def get_counts(instructions):
-    pass
-
-def replace_aliases(instructions):
-    pass
-
-def part1(input_file):
-    instructions = build_instructions(input_file)
-    coordinates = simplify(instructions)
-    return coordinates.get('SHOVEL')
-
-def part2(input_file):
-    instructions = build_instructions(input_file)
-    coordinates = simplify(instructions)
-
+def get_counts(instructions, coordinates):
     count = 0
     for instruction in instructions:
         if instruction[0] not in coordinates:
@@ -138,11 +100,18 @@ def part2(input_file):
             count += 1
     print(f'all instructions: {len(instructions)}, missing: {count}, have: {len(coordinates)}')
 
-    known_coords = get_known_coordinates(instructions, coordinates)
-    # use these to solve missing instructions somehow? do they somehow relate to aliases?
+def replace_aliases(instructions, coordinates):
+    # look through every missing instruction, find those that we have coords for, replace all its aliases with the one that has coords,
+    # then simplify again, then repeat
+    
+    known_coords = []
+    missing = [instruction for instruction in instructions if instruction[0] not in coordinates]
+    for m in missing:
+        for i in m:
+            if i in coordinates:
+                known_coords.append(i)
 
     aliases = get_aliases(instructions)
-
     known_coords_with_aliases = {}
     for alias in aliases:
         for known_coord in known_coords:
@@ -164,98 +133,134 @@ def part2(input_file):
             known_coords_with_aliases[k].remove(k)
     print(f'known_coords_with_aliases: {known_coords_with_aliases}')
 
-    # go through list, replace instances of alias that we don't have coords for with those that we do?
-    # or can we just do that prefill in coordinates?
     instructions = [list(i) for i in instructions]
-    for real_name, aliases in known_coords_with_aliases.items():
-        for alias in aliases:
+    for real_name, _aliases in known_coords_with_aliases.items():
+        for alias in _aliases:
             for i, instruction in enumerate(instructions):
                 instructions[i] = [real_name if term == alias else term for term in instruction]
-    # pprint.pprint(instructions)
+    return instructions
 
-    coordinates = simplify(instructions)
+def part1(input_file):
+    instructions = build_instructions(input_file)
+    coordinates = simplify(instructions, {})
+    return coordinates.get('SHOVEL')
 
-    count = 0
-    for instruction in instructions:
-        if instruction[0] not in coordinates:
-            # print(f'missing {instruction}')
-            # for p in instruction:
-            #     if p in coordinates:
-            #         print(f'FOUND ONE: {p}')
-            count += 1
-    print(f'all instructions: {len(instructions)}, missing: {count}, have: {len(coordinates)}')
-    # print(f'coordinates: {coordinates}')
+def part2(input_file):
+    instructions = build_instructions(input_file)
+    coordinates = simplify(instructions, {})
 
-    more_aliases = get_aliases(instructions)
-    print(f'more aliases: {more_aliases}')
-    # consolidate aliases
-    alias_dict = {}
-    for alias_pair in more_aliases:
-        if alias_pair[0] in alias_dict:
-            alias_dict[alias_pair[0]].add(alias_pair[1])
-        elif alias_pair[1] in alias_dict:
-            alias_dict[alias_pair[1]].add(alias_pair[0])
-        else:
-            alias_dict[alias_pair[0]] = set()
-            alias_dict[alias_pair[0]].add(alias_pair[1])
-    print(f'aliases dict: {alias_dict}')
+    get_counts(instructions, coordinates)
 
-    for real_name, aliases in alias_dict.items():
-        for alias in aliases:
-            for i, instruction in enumerate(instructions):
-                instructions[i] = [real_name if term == alias else term for term in instruction]
+    for _ in range(5):
+        instructions = replace_aliases(instructions, coordinates)
+        coordinates = simplify(instructions, coordinates)
+        get_counts(instructions, coordinates)
+        print(f'aliases: {get_aliases(instructions)}')
 
-    # crunch again
-    coordinates = simplify(instructions)
-    count = 0
-    for instruction in instructions:
-        if instruction[0] not in coordinates:
-            # print(f'missing {instruction}')
-            # for p in instruction:
-            #     if p in coordinates:
-            #         print(f'FOUND ONE: {p}')
-            count += 1
-    print(f'all instructions: {len(instructions)}, missing: {count}, have: {len(coordinates)}')
-
-
-    more_aliases = get_aliases(instructions)
-    print(f'more aliases: {more_aliases}')
-
-    # CONSOLIDATE AGAIN
-    alias_dict = {}
-    for alias_pair in more_aliases:
-        if alias_pair[0] in alias_dict:
-            alias_dict[alias_pair[0]].add(alias_pair[1])
-        elif alias_pair[1] in alias_dict:
-            alias_dict[alias_pair[1]].add(alias_pair[0])
-        else:
-            alias_dict[alias_pair[0]] = set()
-            alias_dict[alias_pair[0]].add(alias_pair[1])
-    print(f'aliases dict: {alias_dict}')
-
-    for real_name, aliases in alias_dict.items():
-        for alias in aliases:
-            for i, instruction in enumerate(instructions):
-                instructions[i] = [real_name if term == alias else term for term in instruction]
-    # crunch again
-    coordinates = simplify(instructions)
-    count = 0
-    for instruction in instructions:
-        if instruction[0] not in coordinates:
-            print(f'missing {instruction}')
-            for p in instruction:
-                if p in coordinates:
-                    print(f'FOUND ONE: {p}')
-            count += 1
-    print(f'all instructions: {len(instructions)}, missing: {count}, have: {len(coordinates)}')
-    more_aliases = get_aliases(instructions)
-    print(f'more aliases: {more_aliases}')
-
-    # in get_known_coordinates, can't just backtrack from x. need to take all missing instructions, look for all coordinates in their parts, and replace aliases, preferring those with coordinates?
-    # currently we take only the ones directly reachable in reverse from x and find/deal with their aliases. this gets it backwards. we should find and deduplicate aliases for all ids in the missing instructions.
-    # then try to backtrack from x?
+    missing = [instruction for instruction in instructions if instruction[0] not in coordinates]
+    print('missing:')
+    for m in missing:
+        print(m)
+        for t in m:
+            if t in coordinates:
+                print(f'GOT ONE: {t}')
 
     return coordinates.get('X')
 
 print('part 1:', part1('inputs/7.txt'))
 print('part 2:', part2('inputs/7.txt'))
+
+
+    # more_aliases = get_aliases(instructions)
+    # print(f'more aliases: {more_aliases}')
+    # # consolidate aliases
+    # alias_dict = {}
+    # for alias_pair in more_aliases:
+    #     if alias_pair[0] in alias_dict:
+    #         alias_dict[alias_pair[0]].add(alias_pair[1])
+    #     elif alias_pair[1] in alias_dict:
+    #         alias_dict[alias_pair[1]].add(alias_pair[0])
+    #     else:
+    #         alias_dict[alias_pair[0]] = set()
+    #         alias_dict[alias_pair[0]].add(alias_pair[1])
+    # print(f'aliases dict: {alias_dict}')
+
+    # for real_name, aliases in alias_dict.items():
+    #     for alias in aliases:
+    #         for i, instruction in enumerate(instructions):
+    #             instructions[i] = [real_name if term == alias else term for term in instruction]
+
+    # # crunch again
+    # coordinates = simplify(instructions)
+    # count = 0
+    # for instruction in instructions:
+    #     if instruction[0] not in coordinates:
+    #         # print(f'missing {instruction}')
+    #         # for p in instruction:
+    #         #     if p in coordinates:
+    #         #         print(f'FOUND ONE: {p}')
+    #         count += 1
+    # print(f'all instructions: {len(instructions)}, missing: {count}, have: {len(coordinates)}')
+
+
+    # more_aliases = get_aliases(instructions)
+    # print(f'more aliases: {more_aliases}')
+
+    # # CONSOLIDATE AGAIN
+    # alias_dict = {}
+    # for alias_pair in more_aliases:
+    #     if alias_pair[0] in alias_dict:
+    #         alias_dict[alias_pair[0]].add(alias_pair[1])
+    #     elif alias_pair[1] in alias_dict:
+    #         alias_dict[alias_pair[1]].add(alias_pair[0])
+    #     else:
+    #         alias_dict[alias_pair[0]] = set()
+    #         alias_dict[alias_pair[0]].add(alias_pair[1])
+    # print(f'aliases dict: {alias_dict}')
+
+    # for real_name, aliases in alias_dict.items():
+    #     for alias in aliases:
+    #         for i, instruction in enumerate(instructions):
+    #             instructions[i] = [real_name if term == alias else term for term in instruction]
+    # # crunch again
+    # coordinates = simplify(instructions)
+    # count = 0
+    # for instruction in instructions:
+    #     if instruction[0] not in coordinates:
+    #         print(f'missing {instruction}')
+    #         for p in instruction:
+    #             if p in coordinates:
+    #                 print(f'FOUND ONE: {p}')
+    #         count += 1
+    # print(f'all instructions: {len(instructions)}, missing: {count}, have: {len(coordinates)}')
+    # more_aliases = get_aliases(instructions)
+    # print(f'more aliases: {more_aliases}')
+
+    # in get_known_coordinates, can't just backtrack from x. need to take all missing instructions, look for all coordinates in their parts, and replace aliases, preferring those with coordinates?
+    # currently we take only the ones directly reachable in reverse from x and find/deal with their aliases. this gets it backwards. we should find and deduplicate aliases for all ids in the missing instructions.
+    # then try to backtrack from x?
+
+    
+# def get_known_coordinates(instructions, coordinates):
+#     known_coords = []
+#     missing = [instruction for instruction in instructions if instruction[0] not in coordinates]
+#     x_instruction = None
+#     for m in missing:
+#         if m[0] == 'X':
+#             x_instruction = m
+#             break
+#     instruction_queue = [x_instruction]
+#     checked_instructions = set()
+#     checked_instructions.add(x_instruction)
+#     while len(instruction_queue) > 0:
+#         current = instruction_queue.pop(0)
+#         ids = [s for s in current if isinstance(s, str)]
+#         for id in ids:
+#             for instruction in missing:
+#                 if id in instruction and instruction is not current and instruction not in checked_instructions:
+#                     instruction_queue.append(instruction)
+#                     checked_instructions.add(instruction)
+#             if id in coordinates:
+#                 # print(f'GOT ONE: {id}')
+#                 known_coords.append(id)
+#     return known_coords
